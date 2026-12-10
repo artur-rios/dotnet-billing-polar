@@ -1,0 +1,210 @@
+# ArturRios.Billing.Polar
+
+`ArturRios.Billing.Polar` implements `ArturRios.Billing`'s `IBillingProvider` with **Polar**
+(<https://polar.sh>), a merchant of record aimed at developers and software products. Like Paddle,
+Polar sells to the customer and handles sales tax and VAT, so switching from Paddle to Polar doesn't
+change an app's legal model: its terms still name a merchant of record, just another one.
+
+Unlike the Paddle package, this is new code, written against the contract the Paddle extraction
+settles, and following the Paddle package's pattern for settings, results, logging and tests.
+
+> **Status:** specification complete, implementation not started. There is no code yet: this
+> repository holds the specification, and `ArturRios.Billing.Polar` is not on nuget.org until its
+> first release, `0.1.0`.
+
+## What it does
+
+- Implements every operation of `IBillingProvider` over Polar's REST API: checkout sessions,
+  subscription changes and cancellation, subscription reads, the customer portal, prices, and
+  webhooks.
+- Sells subscriptions and one-off purchases, with trials, quantities and coupons.
+- Offers both checkout styles: **hosted** — the customer is sent to Polar's checkout page — and
+  **embedded** — Polar's checkout opened over the app's own page.
+- Maps each plan code and cycle to its own Polar product, since Polar fixes the billing interval on
+  the product.
+- Verifies webhooks by the Standard Webhooks signature and maps every documented Polar status to the
+  neutral states.
+- Carries the app's reference and its proof in the checkout's metadata, and reports the reference
+  only when the proof verifies.
+- Reports, when asked to cancel a checkout, that Polar cannot cancel one and when it expires.
+- Reads its settings under a prefix the app chooses; never logs ids, secrets or bodies.
+- Will document, here once the code exists: Polar's sandbox and production organizations, the access
+  token, products, the product-id map, the webhook endpoint and its events.
+
+## What it doesn't do
+
+- Store anything, act on events, or hold billing policy: those stay in each app.
+- Provide the UI. A Flutter checkout for Polar belongs in the app or a future Dart package.
+- Decide the business questions Polar raises for the owner: whether a seller in Brazil can be paid
+  out, Polar's fees, and how each app's terms and refund policy name Polar as merchant of record.
+
+## Family
+
+`ArturRios.Billing` is one package of five, each in its own repository on Forgejo:
+
+| Repository | Package | Role |
+|---|---|---|
+| [`dotnet-billing`](https://git.techcraftsmen.net/artur-rios/dotnet-billing) | `ArturRios.Billing` | The contract: interface, neutral types, null provider and shared helpers |
+| [`dotnet-billing-testing`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing) | `ArturRios.Billing.Testing` | The conformance kit every provider's tests run |
+| [`dotnet-billing-paddle`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-paddle) | `ArturRios.Billing.Paddle` | Paddle Billing, merchant of record; extracted from Heimdall |
+| [`dotnet-billing-polar`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar) | `ArturRios.Billing.Polar` | Polar, merchant of record |
+| [`dotnet-billing-stripe`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-stripe) | `ArturRios.Billing.Stripe` | Stripe, as the seller or with Managed Payments |
+
+They are built in that order: the contract first, then the conformance kit, then the Paddle package,
+which sets the pattern, and then Polar and Stripe.
+
+## Specifications
+
+The package is specified before it is built. Start with the `initial/` documents for context, then
+the `requirements/` documents for the normative detail.
+
+| Document | What's in it |
+|---|---|
+| [Brainstorm](docs/initial/Brainstorm.md) | The original free-form notes this package grew from. |
+| [Project Overview](docs/initial/Project%20Overview.md) | What the package is, who it's for, and how success is measured. |
+| [Technology Stack](docs/initial/Technology%20Stack.md) | The informal stack decisions. |
+| [Workflow](docs/initial/Workflow.md) | How one use case is delivered, step by step. |
+| [Business Rules](docs/initial/Business%20Rules.md) | Domain entities, relationships, and the `BR-xx` rules. |
+| [Vision Document](docs/requirements/Vision%20Document.md) | Stakeholders, positioning, and the `F-xx` features. |
+| [System Requirements Document](docs/requirements/System%20Requirements%20Document.md) | The `FR-<AREA>-xx` and `NFR-xx` requirements, the public API, and traceability. |
+| [Use Case Specification Document](docs/requirements/Use%20Case%20Specification%20Document.md) | The `UC-xx` use cases, their flows, and their `AF-xx` alternatives. |
+| [Development Workflow Document](docs/requirements/Development%20Workflow%20Document.md) | The normative branch pattern, issue lifecycle, and Definition of Done. |
+| [Testing Specification Document](docs/requirements/Testing%20Specification%20Document.md) | How tests are written, named, and run. |
+| [Technology Stack Document](docs/requirements/Technology%20Stack%20Document.md) | The single source of truth for every technology and version. |
+| [Operations & Infrastructure Document](docs/requirements/Operations%20%26%20Infrastructure%20Document.md) | Layout, configuration, logging, CI, and the `IR-xx` platform requirements. |
+
+## Installation
+
+Prerequisites: the .NET SDK listed in the [Technology Stack
+Document](docs/requirements/Technology%20Stack%20Document.md).
+
+Once `0.1.0` is published, add the package from nuget.org:
+
+```bash
+dotnet add package ArturRios.Billing.Polar
+```
+
+Register it at start-up with the app's own settings prefix. With the prefix `MYAPP`, the settings
+are read as `MYAPP_POLAR_*`:
+
+```csharp
+services.AddPolarBilling(Environment.GetEnvironmentVariable, "MYAPP");
+```
+
+| Setting | Meaning |
+|---|---|
+| `{PREFIX}_POLAR_ENVIRONMENT` | `sandbox` or `production`. |
+| `{PREFIX}_POLAR_ACCESS_TOKEN` | The organization access token. |
+| `{PREFIX}_POLAR_WEBHOOK_SECRET` | The webhook endpoint's secret, generated on or after 8 September 2026. |
+| `{PREFIX}_POLAR_PRODUCT_IDS` | The product map: each plan code and cycle, and each one-off product, to its Polar product id. |
+| `{PREFIX}_POLAR_COUPON_IDS` | Optional: the coupon map, from the app's coupon codes to Polar discount ids. |
+| `{PREFIX}_POLAR_SUCCESS_URL` | Optional: where Polar's hosted checkout sends the customer after paying. |
+| `{PREFIX}_POLAR_EMBED_ORIGIN` | Optional: the app's origin, needed for the embedded style. |
+
+Polar fixes the billing interval on the product, so a monthly and a yearly plan are two Polar
+products. A webhook secret generated before 8 September 2026 is signed by Polar's legacy scheme,
+which the package does not support: regenerate it. The [System Requirements
+Document](docs/requirements/System%20Requirements%20Document.md) gives every setting's format and
+the overload that takes a ready options object.
+
+## Testing
+
+To work on the package itself, clone it from Forgejo:
+
+```bash
+git clone https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar.git
+cd dotnet-billing-polar
+```
+
+`dotnet test src/ArturRios.Billing.Polar.sln` runs the suite described in the [Testing Specification
+Document](docs/requirements/Testing%20Specification%20Document.md):
+
+```bash
+dotnet test src/ArturRios.Billing.Polar.sln
+```
+
+Every test carries a `Category` trait, so each kind can be run on its own:
+
+| Kind | Command |
+|---|---|
+| Unit | `dotnet test src/ArturRios.Billing.Polar.sln --filter "Category=Unit"` |
+
+The suite covers unit tests, the conformance kit included, all against a stubbed Polar API; manual
+tests use Polar's sandbox only. Every use case is expected to ship with its tests before its pull
+request is opened.
+
+## Roadmap
+
+| Milestone | Delivers | Depends on | Issues | Status |
+|---|---|---|---|---|
+| [M-01 — Foundation](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/milestone/114) | The repository, solution, test project wired to the conformance kit, CI scripts, `yggdrasil.yml` and documentation site. | — | 1 | 0 / 1 closed |
+| [M-02 — Registration and checkouts](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/milestone/115) | An app can register the provider and sell through a checkout: start one, read its state, and cancel it. | M-01 | 4 | 0 / 4 closed |
+| [M-03 — Webhooks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/milestone/116) | The provider reads its signed webhooks into neutral subscription and purchase events. | M-01, M-02 | 1 | 0 / 1 closed |
+| [M-04 — Subscription management](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/milestone/117) | An app can change a subscription's plan or quantity, cancel it, and ask whether the provider canceled it. | M-01, M-02 | 4 | 0 / 4 closed |
+| [M-05 — Portal and prices](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/milestone/118) | An app can open the customer portal and read the prices of its plans and products. | M-01, M-02 | 2 | 0 / 2 closed |
+
+The counts are as of when the milestones were created. The milestone pages on Forgejo are the live
+view.
+
+## Backlog
+
+### M-01 — Foundation
+
+| Issue | Work | Spec | Status |
+|---|---|---|---|
+| [#1](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/1) | Project scaffold and initial infrastructure | [Operations & Infrastructure](docs/requirements/Operations%20%26%20Infrastructure%20Document.md) | open |
+
+### M-02 — Registration and checkouts
+
+| Issue | Work | Spec | Status |
+|---|---|---|---|
+| [#2](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/2) | UC-01 — Register the provider | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#3](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/3) | UC-02 — Start a checkout | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#4](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/4) | UC-03 — Read a checkout's state | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#5](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/5) | UC-04 — Cancel a checkout | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+
+### M-03 — Webhooks
+
+| Issue | Work | Spec | Status |
+|---|---|---|---|
+| [#6](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/6) | UC-11 — Read a webhook | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+
+### M-04 — Subscription management
+
+| Issue | Work | Spec | Status |
+|---|---|---|---|
+| [#7](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/7) | UC-05 — Change a subscription's plan | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#8](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/8) | UC-06 — Change a subscription's quantity | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#9](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/9) | UC-07 — Cancel a subscription | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#10](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/10) | UC-08 — Read whether a subscription is canceled | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+
+### M-05 — Portal and prices
+
+| Issue | Work | Spec | Status |
+|---|---|---|---|
+| [#11](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/11) | UC-09 — Open the customer portal | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#12](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar/issues/12) | UC-10 — Read prices | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+
+## Contributing
+
+One use case = one branch = one issue = one pull request. The full process — branch naming, issue
+status lifecycle, the testing gate, and the Definition of Done — is in the [Development Workflow
+Document](docs/requirements/Development%20Workflow%20Document.md).
+
+The home of this repository is Forgejo, at
+https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar. A GitHub mirror, when there is one,
+is read-only.
+
+## Versioning
+
+Releases follow [Semantic Versioning](https://semver.org/), starting at `0.1.0`, and notable changes
+are recorded in `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/)). A release is
+published to nuget.org as `ArturRios.Billing.Polar` by the owner's version tag.
+
+## Legal Details
+
+This project is licensed under the Artur Rios Attribution License, whose `LICENSE` file arrives with
+the foundation issue. It is free and open source: you may view, use, fork, modify, and extend it,
+provided you credit the author, Artur Rios, with a link to
+[artur-rios.tech](https://artur-rios.tech) or
+[github.com/artur-rios](https://github.com/artur-rios).
