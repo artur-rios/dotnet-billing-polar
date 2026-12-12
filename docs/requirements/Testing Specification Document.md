@@ -141,8 +141,9 @@ For each operation or setting rule, walk:
 `PolarConformanceTests` derives from the kit's suite and supplies the provider fixture, `PolarStub`
 behind the kit's stub interface, `PolarSigner` as the webhook signer, and the capability declaration:
 hosted and embedded styles; no checkout cancellation; Polar's nine subscription statuses and five
-checkout statuses with their neutral states; a 5-minute webhook tolerance. Every inherited test must
-pass.
+checkout statuses with their neutral states; a 5-minute webhook tolerance; no idempotency keys taken
+(BR-23), so the kit checks that a bad key is refused and expects no key at the stub. Every inherited
+test must pass.
 
 ### 7.2 External dependencies
 

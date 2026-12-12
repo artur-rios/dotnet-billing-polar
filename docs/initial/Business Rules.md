@@ -56,6 +56,7 @@ it becomes a requirement.
 | BR-20 | A quantity is Polar's `seats`, which only seat-based products accept; a quantity above one for any other product is Rejected. A seat change is its own call, apart from a plan change. | Polar's update body takes one kind of change at a time. |
 | BR-21 | The embedded style needs `_EMBED_ORIGIN`, sent as the checkout's `embed_origin`, and returns the checkout's `url` for Polar's embed script; without it, an embedded request is Rejected. | Polar embeds only on registered origins. |
 | BR-22 | Polar's error bodies carry an `error` code and a `detail`; a Rejected result carries the `error` code. | The contract's error code. |
+| BR-23 | Polar's API documents no idempotency key header (checked 2026-12-12), so the package checks the app's key and sends none, keeping each call harmless to repeat as the core's BR-47 describes: a repeated checkout leaves a second open checkout that expires unpaid, and a repeated change or cancellation changes nothing again. A checkout with a customer email and no customer id sends it as `customer_email`. A subscription is cancelled at once with `revoke: true`, or at the end of its period with `cancel_at_period_end: true`. A product carries at most one fixed price, so each price is reported in its one currency. | The core's BR-47, BR-48 and BR-49, on Polar's own fields. |
 
 ## Validation Constraints
 

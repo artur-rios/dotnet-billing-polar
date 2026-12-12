@@ -123,6 +123,7 @@ graph LR
 | FR-CK-20 | The system shall answer AlreadyExpired for an `expired` checkout. |
 | FR-CK-21 | The system shall answer AlreadyPaid for a `succeeded` checkout. |
 | FR-CK-22 | The system shall answer Unavailable when asked to cancel a checkout whose status Polar does not document. |
+| FR-CK-23 | The system shall send the request's customer email as the checkout's `customer_email` when the request has no customer id, and no email when it has one. |
 
 ### 3.3 Subscriptions (SU)
 
@@ -132,7 +133,7 @@ graph LR
 | FR-SU-02 | The system shall change a subscription's plan with `PATCH /subscriptions/{id}` carrying `product_id` and `proration_behavior` `invoice`, answering Ok `true` on success. |
 | FR-SU-03 | The system shall answer Rejected `billing.quantity_invalid`, without calling Polar, for a quantity change below one. |
 | FR-SU-04 | The system shall change a subscription's seats with its own `PATCH /subscriptions/{id}` carrying `seats` and `proration_behavior` `invoice`, answering Ok `true` on success. |
-| FR-SU-05 | The system shall cancel a subscription at once with `PATCH /subscriptions/{id}` carrying `revoke: true`, answering Ok `true` on success; whether Polar's separate revoke endpoint is preferred is confirmed against Polar's documentation at implementation time. |
+| FR-SU-05 | The system shall cancel a subscription asked Immediately with `PATCH /subscriptions/{id}` carrying `revoke: true`, answering Ok `true` on success; whether Polar's separate revoke endpoint is preferred is confirmed against Polar's documentation at implementation time. |
 | FR-SU-06 | The system shall read whether a subscription is canceled with `GET /subscriptions/{id}`, answering Canceled for the status `canceled`. |
 | FR-SU-07 | The system shall answer NotCanceled for every other subscription status Polar documents. |
 | FR-SU-08 | The system shall answer Unavailable for a subscription status Polar does not document, logging the path template and the status. |
@@ -143,6 +144,7 @@ graph LR
 | FR-SU-13 | The system shall report the plan code and cycle its product id maps to, and no plan code or cycle when the product id is not in the map. |
 | FR-SU-14 | The system shall report a subscription's `current_period_end` as its period end. |
 | FR-SU-15 | The system shall report a subscription's `id` and `customer_id` as its id and customer id. |
+| FR-SU-16 | The system shall cancel a subscription asked AtPeriodEnd with `PATCH /subscriptions/{id}` carrying `cancel_at_period_end: true`, answering Ok `true` on success. |
 
 ### 3.4 Portal and Prices (PP)
 
@@ -151,7 +153,7 @@ graph LR
 | FR-PP-01 | The system shall open the customer portal with `POST /customer-sessions/` carrying the customer id as `customer_id`, answering Ok with the returned `customer_portal_url`. |
 | FR-PP-02 | The system shall accept a subscription id for the portal and not send it, since Polar's portal has no per-subscription focus. |
 | FR-PP-03 | The system shall read prices by reading every product in the product-id map with `GET /products/{id}`. |
-| FR-PP-04 | The system shall report a product's fixed price as a `Price` with the product's code, its cycle (none for a one-off product), `price_amount` in minor units, and `price_currency` in upper case. |
+| FR-PP-04 | The system shall report a product's fixed price as a `Price` with the product's code, its cycle (none for a one-off product), and one `PriceAmount`: `price_amount` in minor units and `price_currency` in upper case. |
 | FR-PP-05 | The system shall report a seat-based product's price per seat; the field it is read from is confirmed against Polar's documentation at implementation time. |
 | FR-PP-06 | The system shall answer Unavailable for the whole price read when a product's price has a form the system does not read, logging the path template. |
 | FR-PP-07 | The system shall answer the whole price read with the outcome of the first product read that is not Ok. |
@@ -188,6 +190,7 @@ graph LR
 | FR-HT-08 | The system shall time every call out after 15 seconds. |
 | FR-HT-09 | The system shall log only the method, the path template and the status of a failed call, and remove the client factory's own loggers. |
 | FR-HT-10 | The system shall let an `OperationCanceledException` from the caller's own cancellation token propagate. |
+| FR-HT-11 | The system shall check a creating or changing call's idempotency key with the core's `IdempotencyKeys` before anything else, answering Rejected with its code without calling Polar, and shall send Polar no key, since Polar documents none; that it still takes none is confirmed against Polar's documentation at implementation time. |
 
 ---
 
@@ -367,11 +370,11 @@ nothing, and Polar keeps its own records.
 | Feature | Requirements |
 | --- | --- |
 | F-01 Registration and settings | FR-RG-01 through FR-RG-17 |
-| F-02 Checkouts | FR-CK-01 through FR-CK-22 |
-| F-03 Subscriptions | FR-SU-01 through FR-SU-15 |
+| F-02 Checkouts | FR-CK-01 through FR-CK-23 |
+| F-03 Subscriptions | FR-SU-01 through FR-SU-16 |
 | F-04 Portal and prices | FR-PP-01 through FR-PP-07 |
 | F-05 Webhooks | FR-WH-01 through FR-WH-13 |
-| F-06 Polar API client | FR-HT-01 through FR-HT-10 |
+| F-06 Polar API client | FR-HT-01 through FR-HT-11 |
 
 | Business Rule | Realized by |
 | --- | --- |
@@ -397,6 +400,7 @@ nothing, and Polar keeps its own records.
 | BR-20 | FR-CK-09, FR-SU-04, FR-SU-12 |
 | BR-21 | FR-RG-11, FR-CK-12, FR-CK-13 |
 | BR-22 | FR-HT-04 |
+| BR-23 | FR-HT-11, FR-CK-23, FR-SU-05, FR-SU-16, FR-PP-04 |
 
 | Area code | Area |
 | --- | --- |
