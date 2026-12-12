@@ -139,7 +139,7 @@ graph LR
 | **Description** | The app starts a Polar checkout for a subscription plan and cycle, or for a one-off product, in the hosted or embedded style, with an optional quantity, coupon and customer, carrying its signed reference. |
 | **Preconditions** | UC-01 succeeded. |
 | **Postconditions** | Polar holds an open checkout session whose metadata carries the reference and its proof; the app holds a `CheckoutSession` with its id, URL and expiry. |
-| **Requirements** | FR-CK-01, FR-CK-02, FR-CK-03, FR-CK-04, FR-CK-05, FR-CK-06, FR-CK-07, FR-CK-08, FR-CK-09, FR-CK-10, FR-CK-11, FR-CK-12, FR-CK-13, FR-CK-14, FR-HT-01, FR-HT-02, FR-HT-03, FR-HT-04, FR-HT-05, FR-HT-06, FR-HT-07, FR-HT-08, FR-HT-09, FR-HT-10 |
+| **Requirements** | FR-CK-01, FR-CK-02, FR-CK-03, FR-CK-04, FR-CK-05, FR-CK-06, FR-CK-07, FR-CK-08, FR-CK-09, FR-CK-10, FR-CK-11, FR-CK-12, FR-CK-13, FR-CK-14, FR-HT-01, FR-HT-02, FR-HT-03, FR-HT-04, FR-HT-05, FR-HT-06, FR-HT-07, FR-HT-08, FR-HT-09, FR-HT-10, FR-CK-23, FR-HT-11 |
 
 **Main Flow**
 
@@ -168,6 +168,9 @@ graph LR
 | AF-07 | Polar fails (5xx), times out after 15 seconds, or cannot be reached | Unavailable; the method, path template and status are logged. |
 | AF-08 | Polar answers 2xx without a usable checkout | Unavailable. |
 | AF-09 | The caller cancels its token | The `OperationCanceledException` propagates. |
+| AF-10 | The idempotency key is missing or longer than 255 characters | Rejected with the core's code; Polar is not called. |
+| AF-11 | The request carries a customer email and no customer id | The checkout is created with that `customer_email`; with a customer id, no email is sent. |
+| AF-12 | The app repeats the call with the same key after a timeout | Polar takes no key, so a second checkout is opened; the first never reached the customer and expires unpaid (BR-23). |
 
 ---
 
@@ -211,7 +214,7 @@ graph LR
 | **Description** | The app asks to cancel a checkout it no longer wants paid. Polar cannot cancel a checkout, so the system reports how the checkout stands and, while it can still be paid, when it expires. |
 | **Preconditions** | UC-01 succeeded; the app holds a checkout id from UC-02. |
 | **Postconditions** | The app knows whether the checkout can still be paid and until when; Polar's checkout is unchanged. |
-| **Requirements** | FR-CK-17, FR-CK-18, FR-CK-19, FR-CK-20, FR-CK-21, FR-CK-22 |
+| **Requirements** | FR-CK-17, FR-CK-18, FR-CK-19, FR-CK-20, FR-CK-21, FR-CK-22, FR-HT-11 |
 
 **Main Flow**
 
@@ -230,6 +233,7 @@ graph LR
 | AF-04 | Polar answers a status it does not document | Unavailable. |
 | AF-05 | Polar does not know the checkout (404) | Rejected with Polar's `error` code. |
 | AF-06 | Polar rate-limits, fails, times out or cannot be reached | Unavailable. |
+| AF-07 | The idempotency key is missing or longer than 255 characters | Rejected with the core's code; Polar is not called. |
 
 ---
 
@@ -243,7 +247,7 @@ graph LR
 | **Description** | The app moves a subscription to another plan or cycle, prorated and charged at once. |
 | **Preconditions** | UC-01 succeeded; the app holds a subscription id. |
 | **Postconditions** | Polar's subscription is on the product of the new plan and cycle. |
-| **Requirements** | FR-SU-01, FR-SU-02 |
+| **Requirements** | FR-SU-01, FR-SU-02, FR-HT-11 |
 
 **Main Flow**
 
@@ -260,6 +264,7 @@ graph LR
 | AF-02 | Polar refuses the change — the subscription is canceled, locked, or does not exist, or the product is not recurring | Rejected with Polar's `error` code. |
 | AF-03 | Polar's charge fails (402) | Rejected with Polar's `error` code. |
 | AF-04 | Polar rate-limits, fails, times out or cannot be reached | Unavailable. |
+| AF-05 | The idempotency key is missing or longer than 255 characters | Rejected with the core's code; Polar is not called. |
 
 ---
 
@@ -273,7 +278,7 @@ graph LR
 | **Description** | The app changes how many seats a seat-based subscription has, prorated and charged at once. |
 | **Preconditions** | UC-01 succeeded; the app holds the id of a subscription to a seat-based product. |
 | **Postconditions** | Polar's subscription has the new number of seats. |
-| **Requirements** | FR-SU-03, FR-SU-04 |
+| **Requirements** | FR-SU-03, FR-SU-04, FR-HT-11 |
 
 **Main Flow**
 
@@ -291,6 +296,7 @@ graph LR
 | AF-02 | The product has no seat-based pricing, or the seats are outside its limits | Rejected with Polar's `error` code, or no code for a 422 validation answer. |
 | AF-03 | Polar refuses for the subscription's state (canceled, locked, unknown) | Rejected with Polar's `error` code. |
 | AF-04 | Polar rate-limits, fails, times out or cannot be reached | Unavailable. |
+| AF-05 | The idempotency key is missing or longer than 255 characters | Rejected with the core's code; Polar is not called. |
 
 ---
 
@@ -301,14 +307,14 @@ graph LR
 | **ID** | UC-07 |
 | **Name** | Cancel a subscription |
 | **Actors** | Consuming app, Polar |
-| **Description** | The app cancels a subscription at once, so Polar takes no further payment. |
+| **Description** | The app cancels a subscription at once, so Polar takes no further payment, or at the end of its period, so the customer keeps what was paid for. |
 | **Preconditions** | UC-01 succeeded; the app holds a subscription id. |
 | **Postconditions** | Polar's subscription is `canceled`. |
-| **Requirements** | FR-SU-05 |
+| **Requirements** | FR-SU-05, FR-SU-16, FR-HT-11 |
 
 **Main Flow**
 
-1. The app calls `CancelSubscriptionAsync` with the subscription id.
+1. The app calls `CancelSubscriptionAsync` with the subscription id, Immediately, and an idempotency key.
 2. The system confirms against Polar's documentation whether the update call with `revoke: true` or the
    separate revoke endpoint is the documented way to revoke at once.
 3. The system sends `PATCH /subscriptions/{id}` with `revoke: true`.
@@ -321,6 +327,8 @@ graph LR
 | AF-01 | The subscription is already canceled (`AlreadyCanceledSubscription`) | Rejected with that code; the app may confirm with UC-08. |
 | AF-02 | Polar refuses for another reason (inactive, locked, unknown) | Rejected with Polar's `error` code. |
 | AF-03 | Polar rate-limits, fails, times out or cannot be reached | Unavailable; the app may retry or confirm with UC-08. |
+| AF-04 | The app asks AtPeriodEnd | The system sends `PATCH /subscriptions/{id}` with `cancel_at_period_end: true` and answers Ok `true`; the subscription stays `active` until its period ends. |
+| AF-05 | The idempotency key is missing or longer than 255 characters | Rejected with the core's code; Polar is not called. |
 
 ---
 
@@ -400,7 +408,7 @@ graph LR
 2. The system sends `GET /products/{id}` for every product in the product-id map.
 3. For each, the system reads the fixed price — or, for a seat-based product, the price per seat, from
    the field confirmed against Polar's documentation.
-4. The system answers Ok with a `Price` per entry: code, cycle, amount in minor units, currency in upper
+4. The system answers Ok with a `Price` per entry: code, cycle, and one amount in minor units with its currency in upper
    case.
 
 **Alternative Flows**
@@ -460,12 +468,12 @@ graph LR
 | Use Case | Requirements |
 | --- | --- |
 | UC-01: Register the provider | FR-RG-01 through FR-RG-17 |
-| UC-02: Start a checkout | FR-CK-01 through FR-CK-14, FR-HT-01 through FR-HT-10 |
+| UC-02: Start a checkout | FR-CK-01 through FR-CK-14, FR-HT-01 through FR-HT-10, FR-CK-23, FR-HT-11 |
 | UC-03: Read a checkout's state | FR-CK-15, FR-CK-16 |
-| UC-04: Cancel a checkout | FR-CK-17 through FR-CK-22 |
-| UC-05: Change a subscription's plan | FR-SU-01, FR-SU-02 |
-| UC-06: Change a subscription's quantity | FR-SU-03, FR-SU-04 |
-| UC-07: Cancel a subscription | FR-SU-05 |
+| UC-04: Cancel a checkout | FR-CK-17 through FR-CK-22, FR-HT-11 |
+| UC-05: Change a subscription's plan | FR-SU-01, FR-SU-02, FR-HT-11 |
+| UC-06: Change a subscription's quantity | FR-SU-03, FR-SU-04, FR-HT-11 |
+| UC-07: Cancel a subscription | FR-SU-05, FR-SU-16, FR-HT-11 |
 | UC-08: Read whether a subscription is canceled | FR-SU-06, FR-SU-07, FR-SU-08 |
 | UC-09: Open the customer portal | FR-PP-01, FR-PP-02 |
 | UC-10: Read prices | FR-PP-03 through FR-PP-07 |

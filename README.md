@@ -17,7 +17,10 @@ settles, and following the Paddle package's pattern for settings, results, loggi
 - Implements every operation of `IBillingProvider` over Polar's REST API: checkout sessions,
   subscription changes and cancellation, subscription reads, the customer portal, prices, and
   webhooks.
-- Sells subscriptions and one-off purchases, with trials, quantities and coupons.
+- Sells subscriptions and one-off purchases, with trials, quantities and coupons, and cancels a
+  subscription at once or at the end of its period.
+- Passes a first-time customer's email to Polar's checkout. Polar takes no idempotency key, so every
+  call is kept harmless to repeat instead.
 - Offers both checkout styles: **hosted** — the customer is sent to Polar's checkout page — and
   **embedded** — Polar's checkout opened over the app's own page.
 - Maps each plan code and cycle to its own Polar product, since Polar fixes the billing interval on
