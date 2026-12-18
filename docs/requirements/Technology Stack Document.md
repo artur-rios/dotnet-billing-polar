@@ -47,19 +47,20 @@ recorded here when it is.
 
 | Package | Version | Used by | Role |
 | --- | --- | --- | --- |
-| **ArturRios.Billing** | `0.1.0` | the package | The contract: `IBillingProvider`, the neutral records and enums, `CheckoutRequestValidator`, `ReferenceProof`, `PrefixedSettings`, `PlanMap`, `CouponMap`, `SignatureComparison`, `WebhookHeaders`, `BillingErrorCodes`. |
-| **ArturRios.Billing.Testing** | `0.1.0` | the test project only | The conformance kit and its helpers: the programmable `HttpMessageHandler`, the log capture, the fixed clock. |
+| **ArturRios.Billing** | `0.3.0` | the package | The contract: `IBillingProvider`, the neutral records and enums, `CheckoutRequestValidator`, `ReferenceProof`, `PrefixedSettings`, `PlanMap`, `CouponMap`, `SignatureComparison`, `WebhookHeaders`, `BillingErrorCodes`. |
+| **ArturRios.Billing.Testing** | `0.4.0` | the test project only | The conformance kit and its helpers: the programmable `HttpMessageHandler`, the log capture, the fixed clock. |
 
-Both are the first versions of their packages, built before this one (see the family order in the
+The foundation pinned the versions released when it was built: `ArturRios.Billing` 0.3.0 and
+`ArturRios.Billing.Testing` 0.4.0 (see the family order in the
 [Development Workflow Document](Development%20Workflow%20Document.md)).
 
 ### 3.2 Third-party
 
 | Package | Version | Used by | Role |
 | --- | --- | --- | --- |
-| **Microsoft.Extensions.DependencyInjection.Abstractions** | latest stable at implementation time | registration | `IServiceCollection`, for `AddPolarBilling`. |
-| **Microsoft.Extensions.Http** | latest stable at implementation time | `PolarClient` | `IHttpClientFactory` and typed clients; `RemoveAllLoggers()` on the client. |
-| **Microsoft.Extensions.Logging.Abstractions** | latest stable at implementation time | `PolarClient` | `ILogger<T>`, for path-template logs. |
+| **Microsoft.Extensions.DependencyInjection.Abstractions** | `10.0.16` | registration | `IServiceCollection`, for `AddPolarBilling`. |
+| **Microsoft.Extensions.Http** | `10.0.16` | `PolarClient` | `IHttpClientFactory` and typed clients; `RemoveAllLoggers()` on the client. |
+| **Microsoft.Extensions.Logging.Abstractions** | `10.0.16` | `PolarClient` | `ILogger<T>`, for path-template logs. |
 
 No Polar SDK is used: Polar publishes official SDKs for TypeScript and Python only, and none for .NET
 (checked 2026-12-10). The package talks to Polar's REST API through its own typed `HttpClient`, as the
@@ -85,9 +86,9 @@ Paddle package does. JSON is read and written with `System.Text.Json`, part of .
 
 | Concern | Technology | Version | How it is used |
 | --- | --- | --- | --- |
-| Result model | `BillingResult<T>` from ArturRios.Billing | `0.1.0` | Every provider call returns Ok, Rejected or Unavailable; nothing throws for Polar or the network. |
-| Input validation | `CheckoutRequestValidator` from ArturRios.Billing | `0.1.0` | Run before any call; refusals carry the `billing.` error codes. |
-| Logging | Microsoft.Extensions.Logging | latest stable at implementation time | `ILogger<PolarClient>`, with method, path template and status only. The client factory's own loggers are removed. |
+| Result model | `BillingResult<T>` from ArturRios.Billing | `0.3.0` | Every provider call returns Ok, Rejected or Unavailable; nothing throws for Polar or the network. |
+| Input validation | `CheckoutRequestValidator` from ArturRios.Billing | `0.3.0` | Run before any call; refusals carry the `billing.` error codes. |
+| Logging | Microsoft.Extensions.Logging | `10.0.16` | `ILogger<PolarClient>`, with method, path template and status only. The client factory's own loggers are removed. |
 | Cryptography | `System.Security.Cryptography` (.NET) | .NET 10 | HMAC-SHA256 for webhook signatures and, through ArturRios.Billing, the reference proof; constant-time comparison. |
 | Serialization | `System.Text.Json` (.NET) | .NET 10 | Request bodies, Polar's answers and webhook payloads. |
 | Configuration | `Func<string, string?>` reader under a prefix | — | The app passes its own reader (environment variables in practice); `PrefixedSettings` reads `{PREFIX}_POLAR_*`. |
@@ -103,13 +104,13 @@ canonical list of the tools and versions.
 
 | Concern | Technology | Version | How it is used |
 | --- | --- | --- | --- |
-| Test framework | xUnit v3 (`xunit.v3.mtp-off`) | `4.0.3` | Facts and theories, `[Trait("Category", "Unit")]`. |
-| Test runner | `xunit.runner.visualstudio` | `4.0.1` | `dotnet test` discovery and execution. |
+| Test framework | xUnit v3 (`xunit.v3.mtp-off`) | `4.0.4` | Facts and theories, `[Trait("Category", "Unit")]`. |
+| Test runner | `xunit.runner.visualstudio` | `4.0.2` | `dotnet test` discovery and execution. |
 | Test SDK | `Microsoft.NET.Test.Sdk` | `18.12.0` | The test host. |
 | Coverage collection | `coverlet.collector` | `10.1.1` | `--collect:"XPlat Code Coverage"` in `ci/coverage.sh`. |
 | Coverage report | ReportGenerator (`dotnet-reportgenerator-globaltool`) | `5.6.0` | HTML report, published by the docs site at `/coverage-report/`. |
-| Conformance | ArturRios.Billing.Testing | `0.1.0` | The shared contract tests, run against the stubbed Polar API. |
-| Test doubles | The kit's programmable `HttpMessageHandler` | `0.1.0` | `PolarStub` is built on it. No mocking library is used. |
+| Conformance | ArturRios.Billing.Testing | `0.4.0` | The shared contract tests, run against the stubbed Polar API. |
+| Test doubles | The kit's programmable `HttpMessageHandler` | `0.4.0` | `PolarStub` is built on it. No mocking library is used. |
 | Sample payloads | Recorded JSON files | — | Polar answers and webhook bodies, taken from Polar's documentation and the sandbox. |
 
 ---
@@ -121,14 +122,14 @@ canonical list of the tools and versions.
 | Platform | .NET (target `net10.0`) | `10` |
 | SDK | .NET SDK (CI image `mcr.microsoft.com/dotnet/sdk`) | `10.0.404` |
 | Language | C# | `latest` |
-| First-party | ArturRios.Billing | `0.1.0` |
-| First-party (tests) | ArturRios.Billing.Testing | `0.1.0` |
-| Third-party | Microsoft.Extensions.DependencyInjection.Abstractions | latest stable at implementation time |
-| Third-party | Microsoft.Extensions.Http | latest stable at implementation time |
-| Third-party | Microsoft.Extensions.Logging.Abstractions | latest stable at implementation time |
+| First-party | ArturRios.Billing | `0.3.0` |
+| First-party (tests) | ArturRios.Billing.Testing | `0.4.0` |
+| Third-party | Microsoft.Extensions.DependencyInjection.Abstractions | `10.0.16` |
+| Third-party | Microsoft.Extensions.Http | `10.0.16` |
+| Third-party | Microsoft.Extensions.Logging.Abstractions | `10.0.16` |
 | External API | Polar REST API | `2026-10` |
-| Tests | xunit.v3.mtp-off | `4.0.3` |
-| Tests | xunit.runner.visualstudio | `4.0.1` |
+| Tests | xunit.v3.mtp-off | `4.0.4` |
+| Tests | xunit.runner.visualstudio | `4.0.2` |
 | Tests | Microsoft.NET.Test.Sdk | `18.12.0` |
 | Tests | coverlet.collector | `10.1.1` |
 | CI tool | ReportGenerator | `5.6.0` |
