@@ -136,7 +136,7 @@ graph LR
 | FR-SU-05 | The system shall cancel a subscription asked Immediately with `PATCH /subscriptions/{id}` carrying `revoke: true`, answering Ok `true` on success; whether Polar's separate revoke endpoint is preferred is confirmed against Polar's documentation at implementation time. |
 | FR-SU-06 | The system shall read whether a subscription is canceled with `GET /subscriptions/{id}`, answering Canceled for the status `canceled`. |
 | FR-SU-07 | The system shall answer NotCanceled for every other subscription status Polar documents. |
-| FR-SU-08 | The system shall answer Unavailable for a subscription status Polar does not document, logging the path template and the status. |
+| FR-SU-08 | The system shall answer Unavailable, a 4xx included, when it cannot read a subscription whose cancellation it is asked about, and for a subscription status Polar does not document, logging the path template and the status. |
 | FR-SU-09 | The system shall map Polar's subscription statuses one to one — `incomplete` Incomplete, `incomplete_expired` IncompleteExpired, `trialing` Trialing, `trial_ended` TrialEnded, `active` Active, `past_due` PastDue, `unpaid` Unpaid, `paused` Paused, `canceled` Canceled — any other status to Unknown, and keep the raw status. |
 | FR-SU-10 | The system shall report a subscription with `cancel_at_period_end` true as canceling at period end, with the end of its current period as the cancellation date. |
 | FR-SU-11 | The system shall report a subscription's `trial_end` as its trial end. |
