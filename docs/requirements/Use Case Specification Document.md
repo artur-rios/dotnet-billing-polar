@@ -357,7 +357,7 @@ graph LR
 | --- | --- | --- |
 | AF-01 | The status is any other documented status | Ok, NotCanceled. |
 | AF-02 | The status is one Polar does not document | Unavailable; the path template and status are logged. |
-| AF-03 | Polar does not know the subscription (404) | Rejected with Polar's `error` code. |
+| AF-03 | Polar refuses the read with a 4xx, as when it does not know the subscription (404) | Unavailable: a subscription that cannot be read is never reported as refused or canceled (core BR-13). |
 | AF-04 | Polar rate-limits, fails, times out or cannot be reached | Unavailable. |
 
 ---
